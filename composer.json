@@ -1,6 +1,10 @@
 {
     "name": "pushinbr/pam-native-firebase",
     "description": "Production Firebase Analytics, Remote Config, Messaging, Crashlytics and multi-app integration for PAM Native.",
+    "homepage": "https://pamphp.com/packages/native-firebase/",
+    "support": {
+        "docs": "https://pamphp.com/packages/native-firebase/"
+    },
     "type": "pam-native-plugin",
     "license": "Apache-2.0",
     "require": {

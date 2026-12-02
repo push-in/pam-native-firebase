@@ -28,7 +28,7 @@ pam composer require pushinbr/pam-native-firebase
 pam doctor --fix
 ```
 
-Android reads `.pam/google-services.json` through the PAM host; Apple uses the official Firebase Swift Package products. `pam composer require` updates the normal `composer.json` and `composer.lock`, and `pam doctor --fix` refreshes the generated native integration. Use `pam packages` to inspect the official capabilities. New to PAM? Create a project with `pam init my-app --template native` (see the [PAM Native overview](https://push-in.github.io/pam-docs/native/overview/)).
+Android reads `.pam/google-services.json` through the PAM host; Apple uses the official Firebase Swift Package products. `pam composer require` updates the normal `composer.json` and `composer.lock`, and `pam doctor --fix` refreshes the generated native integration. Use `pam packages` to inspect the official capabilities. New to PAM? Create a project with `pam init my-app --template native` (see the [PAM Native overview](https://pamphp.com/native/overview/)).
 
 <a id="quick-example"></a>
 ## <picture><img src=".github/assets/icons/code.svg" width="22" height="22" alt=""></picture> Quick example
@@ -127,9 +127,9 @@ Security vulnerabilities should be reported through the repository security poli
 <a id="docs"></a>
 ## <picture><img src=".github/assets/icons/book.svg" width="22" height="22" alt=""></picture> Docs
 
-- [Plugin and native capability model](https://push-in.github.io/pam-docs/native/plugins/)
-- [PAM Native overview](https://push-in.github.io/pam-docs/native/overview/)
-- [PAM introduction](https://push-in.github.io/pam-docs/introduction/)
+- [Plugin and native capability model](https://pamphp.com/native/plugins/)
+- [PAM Native overview](https://pamphp.com/native/overview/)
+- [PAM introduction](https://pamphp.com/introduction/)
 - [Changelog](CHANGELOG.md)
 - [Report an issue](https://github.com/push-in/pam-native-firebase/issues)
 
@@ -147,6 +147,6 @@ PAM runs PHP natively on servers, desktops and phones. This repository is one pi
 | --- | --- | --- | --- |
 | the runtime and CLI | native desktop apps in PHP | native Android and iOS apps in PHP | every official package and plugin |
 
-<sub>Docs: [push-in.github.io/pam-docs](https://push-in.github.io/pam-docs/introduction/) · [Issues](https://github.com/push-in/pam-native-firebase/issues)</sub>
+<sub>Docs: [pamphp.com](https://pamphp.com/introduction/) · [Issues](https://github.com/push-in/pam-native-firebase/issues)</sub>
 
 <p align="center"><sub><a href="LICENSE">Apache License 2.0</a> · Made in Brazil by Pushin</sub></p>
