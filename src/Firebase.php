@@ -39,6 +39,18 @@ final class Firebase
         return $this->call('analyticsLog', $payload, $complete);
     }
 
+    /**
+     * Turns Analytics collection on or off for this install; the platform keeps the choice
+     * across launches. Collection starts off (the plugin's manifest and Info.plist), so events
+     * logged before this call with true are dropped: call it once the user has consented.
+     *
+     * @param Closure(FirebaseOperationState, ?string): void $complete
+     */
+    public function setAnalyticsCollectionEnabled(bool $enabled, Closure $complete): int
+    {
+        return $this->call('analyticsCollection', ['enabled' => $enabled], $complete);
+    }
+
     /** @param Closure(FirebaseOperationState, ?string): void $complete */
     public function setUserId(?string $identifier, Closure $complete): int
     {

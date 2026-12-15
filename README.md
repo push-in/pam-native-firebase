@@ -59,7 +59,7 @@ Official Firebase integration for PAM Native: multi-app configuration, Analytics
 
 | Platform | Support | Notes |
 | --- | --- | --- |
-| Android | API 26+ | Pinned main Firebase modules (Analytics 23.2.0, Config 23.1.0, Crashlytics 20.1.0, Messaging 25.1.1), not the discontinued KTX artifacts |
+| Android | API 26+ | Pinned main Firebase modules (Analytics 23.2.0, Config 23.1.0, Crashlytics 20.1.0), not the discontinued KTX artifacts; Messaging comes from the host (see [Messaging](#messaging)) |
 | iOS | 15.0+ | firebase-ios-sdk 12.17.0 Swift Package: FirebaseAnalyticsCore, Core, Crashlytics, Installations, Messaging, RemoteConfig |
 | PAM Native | 0.8.0 to < 2.0.0 | From `pam-native.plugin.json`; PHP 8.5+ |
 
@@ -68,15 +68,29 @@ Official Firebase integration for PAM Native: multi-app configuration, Analytics
 
 | Platform | Declared by the plugin |
 | --- | --- |
-| Android | `android.permission.ACCESS_NETWORK_STATE`, `android.permission.INTERNET`, `android.permission.WAKE_LOCK` |
+| Android | `android.permission.ACCESS_NETWORK_STATE`, `android.permission.INTERNET`, `android.permission.WAKE_LOCK`; removes `com.google.android.gms.permission.AD_ID`, `ACCESS_ADSERVICES_AD_ID` and `ACCESS_ADSERVICES_ATTRIBUTION`, which Firebase Analytics would merge in |
 | iOS | No usage descriptions |
 
 The default app needs `.pam/google-services.json` (Android) and the Apple Firebase configuration. Platform SDKs, credentials, entitlements, physical hardware and store configuration remain application responsibilities.
 
 <a id="privacy"></a>
-## <picture><img src=".github/assets/icons/eye.svg" width="22" height="22" alt=""></picture> Privacy: no IDFA
+## <picture><img src=".github/assets/icons/eye.svg" width="22" height="22" alt=""></picture> Privacy: collection off, no advertising ID, no IDFA
+
+Analytics collection starts **off** on both platforms. The plugin's Android manifest and iOS Info.plist set `firebase_analytics_collection_enabled` / `FIREBASE_ANALYTICS_COLLECTION_ENABLED` to false, and turn off automatic screen reporting, SSAID/IDFV collection and the ad storage, ad user data and ad personalization defaults. Turn collection on once the user has consented; the platform keeps the choice across launches:
+
+```php
+(new Firebase())->setAnalyticsCollectionEnabled(true, static function (FirebaseOperationState $state, ?string $error): void {});
+```
+
+Events logged while collection is off are dropped. On Android the plugin also removes the advertising ID and AdServices permissions that `play-services-measurement-api` merges in, so an app with this plugin does not declare advertising ID use in the Play Console (or fail the Families policy) because of Analytics.
+
 
 On iOS the plugin links the `FirebaseAnalyticsCore` Swift product (`GoogleAppMeasurementCore`), not `FirebaseAnalytics`, which also pulls `GoogleAppMeasurementIdentitySupport` (IDFA) and `GoogleAdsOnDeviceConversion`. `logEvent`, `setUserId` and `setUserProperty` work the same without them; no API of this plugin needs IdentitySupport. An app that does want IDFA-based attribution adds the `FirebaseAnalyticsIdentitySupport` product itself (an explicit opt-in that also requires App Tracking Transparency).
+
+<a id="messaging"></a>
+### Messaging
+
+`messagingToken()` and `deleteMessagingToken()` use the Firebase Messaging SDK that PAM Native links for push (with `pushinbr/pam-native-notifications`). On Android the plugin no longer depends on it, because Firebase Messaging merges `POST_NOTIFICATIONS`, the C2DM receiver and the FCM service into every app that installs it. In an app without Firebase Messaging, both calls fail with a message that names the notifications plugin.
 
 <a id="what-you-can-build"></a>
 ## <picture><img src=".github/assets/icons/sparkle.svg" width="22" height="22" alt=""></picture> What you can build

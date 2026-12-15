@@ -105,6 +105,70 @@ $test('links the analytics core without IDFA support on iOS', static function ()
     $expect(!in_array('FirebaseAnalyticsIdentitySupport', $products, true));
 });
 
+$test('turns Analytics collection on and off from PHP', static function () use ($expect): void {
+    foreach ([true, false] as $enabled) {
+        $fake = NativeTestHarness::install();
+        $fake->succeed('firebase', 'analyticsCollection');
+        $state = null;
+        (new Firebase())->setAnalyticsCollectionEnabled($enabled, static function (FirebaseOperationState $value) use (&$state): void { $state = $value; });
+        $expect(Wire::decodeMap($fake->lastCall()?->payload ?? '') === ['enabled' => $enabled], 'the flag goes to the analyticsCollection method');
+        $expect($state === FirebaseOperationState::Succeeded);
+        $fake->assertSatisfied();
+        NativeTestHarness::uninstall();
+    }
+});
+
+// push-in/pam-team#739: firebase-analytics brings play-services-measurement-api, whose manifest
+// declares the advertising ID and AdServices permissions, and Analytics collects from the first launch.
+$test('ships no advertising ID permission and starts with Analytics collection off', static function () use ($expect): void {
+    $root = dirname(__DIR__);
+    $plugin = json_decode((string) file_get_contents($root.'/pam-native.plugin.json'), true, flags: JSON_THROW_ON_ERROR);
+    $manifest = new DOMDocument();
+    $expect($manifest->load($root.'/'.$plugin['android']['manifest'], LIBXML_NONET) === true);
+    $xpath = new DOMXPath($manifest);
+    $xpath->registerNamespace('a', 'http://schemas.android.com/apk/res/android');
+    $xpath->registerNamespace('t', 'http://schemas.android.com/tools');
+    foreach (['com.google.android.gms.permission.AD_ID', 'android.permission.ACCESS_ADSERVICES_AD_ID', 'android.permission.ACCESS_ADSERVICES_ATTRIBUTION'] as $permission) {
+        $expect($xpath->query("/manifest/uses-permission[@a:name='{$permission}'][@t:node='remove']")->length === 1, "{$permission} is removed");
+    }
+    $meta = [];
+    foreach ($xpath->query('/manifest/application/meta-data') ?: [] as $node) {
+        $meta[$node->getAttributeNS('http://schemas.android.com/apk/res/android', 'name')] = $node->getAttributeNS('http://schemas.android.com/apk/res/android', 'value');
+    }
+    $off = ['firebase_analytics_collection_enabled', 'google_analytics_adid_collection_enabled', 'google_analytics_ssaid_collection_enabled', 'google_analytics_automatic_screen_reporting_enabled', 'google_analytics_default_allow_ad_storage', 'google_analytics_default_allow_ad_user_data', 'google_analytics_default_allow_ad_personalization_signals'];
+    foreach ($off as $key) {
+        $expect(($meta[$key] ?? null) === 'false', "Android {$key} is false");
+    }
+    $info = new DOMDocument();
+    $expect(($plugin['ios']['infoPlist'] ?? null) === 'ios/Info.plist' && $info->load($root.'/ios/Info.plist', LIBXML_NONET) === true, 'the plugin merges an Info.plist');
+    $plist = [];
+    $key = null;
+    foreach ($info->getElementsByTagName('dict')->item(0)?->childNodes ?? [] as $node) {
+        if ($node instanceof DOMElement) {
+            $node->tagName === 'key' ? $key = $node->textContent : $plist[$key] = $node->tagName;
+        }
+    }
+    foreach (['FIREBASE_ANALYTICS_COLLECTION_ENABLED', 'GOOGLE_ANALYTICS_IDFV_COLLECTION_ENABLED', 'GOOGLE_ANALYTICS_REGISTRATION_WITH_AD_NETWORK_ENABLED', 'FirebaseAutomaticScreenReportingEnabled', 'GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_STORAGE', 'GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_USER_DATA', 'GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_PERSONALIZATION_SIGNALS'] as $key) {
+        $expect(($plist[$key] ?? null) === 'false', "iOS {$key} is false");
+    }
+});
+
+// push-in/pam-team#739: firebase-messaging merges POST_NOTIFICATIONS, the C2DM receiver and the FCM
+// service; the host links it for push, so the plugin only reaches it when it is there.
+$test('leaves Firebase Messaging to the host on Android', static function () use ($expect): void {
+    $root = dirname(__DIR__);
+    $plugin = json_decode((string) file_get_contents($root.'/pam-native.plugin.json'), true, flags: JSON_THROW_ON_ERROR);
+    $expect(preg_grep('/^com\.google\.firebase:firebase-messaging:/', $plugin['android']['dependencies']) === [], 'the plugin does not depend on firebase-messaging');
+    $kotlin = (string) file_get_contents($root.'/android/src/main/kotlin/dev/pam/firebase/FirebaseModule.kt');
+    $expect(!str_contains($kotlin, 'import com.google.firebase.messaging'), 'the module does not compile against Firebase Messaging');
+    $expect(str_contains($kotlin, 'const val MESSAGING = "com.google.firebase.messaging.FirebaseMessaging"'), 'the module looks Firebase Messaging up by name');
+    $rules = (string) file_get_contents($root.'/'.$plugin['android']['consumerRules']);
+    foreach (['getInstance()', 'getToken()', 'deleteToken()'] as $member) {
+        $expect(str_contains($rules, '-keep class com.google.firebase.messaging.FirebaseMessaging') && str_contains($rules, $member), "R8 keeps FirebaseMessaging.{$member}");
+        $expect(str_contains($kotlin, 'getMethod("'.substr($member, 0, -2).'")') || $member !== 'getInstance()', "the module calls {$member} by name");
+    }
+});
+
 $failures = 0;
 foreach ($tests as $name => $callback) {
     try {
