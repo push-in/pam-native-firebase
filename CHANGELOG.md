@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.3.0 - Unreleased
+
+### Changed
+
+- Analytics collection starts off (push-in/pam-team#739). The plugin's Android manifest and iOS
+  Info.plist turn off collection, automatic screen reporting, SSAID/IDFV collection and the ad
+  storage, ad user data and ad personalization defaults, as `pam-native-analytics` does.
+- Android: the plugin removes `com.google.android.gms.permission.AD_ID`,
+  `ACCESS_ADSERVICES_AD_ID` and `ACCESS_ADSERVICES_ATTRIBUTION`. `play-services-measurement-api`
+  merged them into every app with this plugin, which then had to declare advertising ID use in the
+  Play Console and failed the Families policy.
+- Android: the plugin no longer depends on `firebase-messaging`, which merged `POST_NOTIFICATIONS`,
+  the C2DM receiver and the FCM service into apps that only used Analytics, Remote Config or
+  Crashlytics. `messagingToken()` and `deleteMessagingToken()` reach the Firebase Messaging that
+  PAM Native links for push (`android/consumer-rules.pro` keeps the names for R8). Without it, they
+  fail with a message that names `pushinbr/pam-native-notifications`.
+
+### Added
+
+- `Firebase::setAnalyticsCollectionEnabled(bool $enabled, Closure $complete)`.
+
+### Upgrading
+
+1. Call `setAnalyticsCollectionEnabled(true, ...)` when the user consents to analytics. Until then,
+   events are dropped.
+2. An app that uses `messagingToken()` on Android without push installs
+   `pushinbr/pam-native-notifications`.
+
 ## 0.2.3 - 2026-12-14
 
 - Android: the plugin requires `androidx.datastore:datastore-preferences` 1.2.1 (and so the whole

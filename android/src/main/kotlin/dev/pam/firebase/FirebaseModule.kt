@@ -2,12 +2,12 @@ package dev.pam.firebase
 
 import android.content.Context
 import android.os.Bundle
+import com.google.android.gms.tasks.Task
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.analytics.FirebaseAnalytics
 import com.google.firebase.crashlytics.FirebaseCrashlytics
 import com.google.firebase.installations.FirebaseInstallations
-import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import com.google.firebase.remoteconfig.FirebaseRemoteConfigFetchThrottledException
 import com.google.firebase.remoteconfig.FirebaseRemoteConfigSettings
@@ -30,6 +30,7 @@ class FirebaseModule(
                 when (method) {
                     "configure" -> configure(values, completion)
                     "analyticsLog" -> analyticsLog(values, completion)
+                    "analyticsCollection" -> analyticsCollection(values, completion)
                     "analyticsUserId" -> analyticsUserId(values, completion)
                     "analyticsUserProperty" -> analyticsUserProperty(values, completion)
                     "remoteFetch" -> remoteFetch(values, completion)
@@ -87,6 +88,13 @@ class FirebaseModule(
             }
             FirebaseAnalytics.getInstance(applicationContext).logEvent(values.text("event"), parameters)
         }.onSuccess { completion.success() }.onFailure { error -> completion.failure(error) }
+    }
+
+    private fun analyticsCollection(values: Map<String, WireValue>, completion: ModuleCompletion) {
+        val enabled = values["enabled"] as? WireValue.Flag
+            ?: return completion.failure(IllegalArgumentException("enabled must be a flag"))
+        FirebaseAnalytics.getInstance(applicationContext).setAnalyticsCollectionEnabled(enabled.value)
+        completion.success()
     }
 
     private fun analyticsUserId(values: Map<String, WireValue>, completion: ModuleCompletion) {
@@ -157,17 +165,41 @@ class FirebaseModule(
     }
 
     private fun messagingToken(completion: ModuleCompletion) {
-        FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
-            if (task.isSuccessful) completion.success(mapOf("token" to WireValue.Text(task.result)))
+        messagingTask("getToken", completion) { task ->
+            if (task.isSuccessful) completion.success(mapOf("token" to WireValue.Text(task.result as String)))
             else completion.failure(task.exception ?: IllegalStateException("Messaging token failed"))
         }
     }
 
     private fun messagingDeleteToken(completion: ModuleCompletion) {
-        FirebaseMessaging.getInstance().deleteToken().addOnCompleteListener { task ->
+        messagingTask("deleteToken", completion) { task ->
             if (task.isSuccessful) completion.success()
             else completion.failure(task.exception ?: IllegalStateException("Messaging token deletion failed"))
         }
+    }
+
+    /**
+     * Firebase Messaging comes from the host, not from this plugin: PAM Native links it for push
+     * (pam-native-notifications), and depending on it here merged POST_NOTIFICATIONS, the C2DM
+     * receiver and the FCM service into every app that only wanted Analytics or Remote Config.
+     * Plugin modules cannot declare compile-only dependencies, so the two calls are reflective;
+     * android/consumer-rules.pro keeps the names for R8.
+     */
+    private fun messagingTask(operation: String, completion: ModuleCompletion, done: (Task<*>) -> Unit) {
+        runCatching {
+            val messaging = try {
+                Class.forName(MESSAGING)
+            } catch (missing: ClassNotFoundException) {
+                throw IllegalStateException(MESSAGING_MISSING, missing)
+            }
+            val instance = messaging.getMethod("getInstance").invoke(null)
+            messaging.getMethod(operation).invoke(instance) as Task<*>
+        }.fold(
+            onSuccess = { task -> task.addOnCompleteListener { done(it) } },
+            onFailure = { error ->
+                completion.failure((error as? java.lang.reflect.InvocationTargetException)?.targetException ?: error)
+            },
+        )
     }
 
     private fun installationId(values: Map<String, WireValue>, completion: ModuleCompletion) {
@@ -204,6 +236,12 @@ class FirebaseModule(
 
     private fun Map<String, WireValue>.integer(key: String): Long =
         (get(key) as? WireValue.Integer)?.value ?: error("$key is required")
+
+    private companion object {
+        const val MESSAGING = "com.google.firebase.messaging.FirebaseMessaging"
+        const val MESSAGING_MISSING =
+            "Firebase Messaging is not in this app: install pushinbr/pam-native-notifications for push tokens"
+    }
 
     private fun ModuleCompletion.success(values: Map<String, WireValue> = emptyMap()) {
         complete(ModuleResultStatus.SUCCESS, WireMap.encode(values))

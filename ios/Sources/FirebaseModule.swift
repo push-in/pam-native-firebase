@@ -16,6 +16,7 @@ public final class FirebaseModule: NativeModule, @unchecked Sendable {
             switch method {
             case "configure": try configure(values, completion: completion)
             case "analyticsLog": try analyticsLog(values, completion: completion)
+            case "analyticsCollection": try analyticsCollection(values, completion: completion)
             case "analyticsUserId": try analyticsUserId(values, completion: completion)
             case "analyticsUserProperty": try analyticsUserProperty(values, completion: completion)
             case "remoteFetch": try remoteFetch(values, completion: completion)
@@ -74,6 +75,14 @@ public final class FirebaseModule: NativeModule, @unchecked Sendable {
             }
         }
         Analytics.logEvent(try values.text("event"), parameters: parameters)
+        try success(completion: completion)
+    }
+
+    private func analyticsCollection(_ values: [String: WireValue], completion: ModuleCompletion) throws {
+        guard case let .flag(enabled)? = values["enabled"] else {
+            throw FirebaseBridgeError.missingValue("enabled")
+        }
+        Analytics.setAnalyticsCollectionEnabled(enabled)
         try success(completion: completion)
     }
 

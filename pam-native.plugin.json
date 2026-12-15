@@ -22,20 +22,21 @@
             "android.permission.WAKE_LOCK"
         ],
         "manifest": "android/src/main/AndroidManifest.xml",
+        "consumerRules": "android/consumer-rules.pro",
         "dependencies": [
             "androidx.datastore:datastore-preferences:1.2.1",
             "com.google.firebase:firebase-analytics:23.2.0",
             "com.google.firebase:firebase-common:22.2.0",
             "com.google.firebase:firebase-config:23.1.0",
             "com.google.firebase:firebase-crashlytics:20.1.0",
-            "com.google.firebase:firebase-installations:19.1.2",
-            "com.google.firebase:firebase-messaging:25.1.1"
+            "com.google.firebase:firebase-installations:19.1.2"
         ],
         "sourceDirs": ["android/src/main/kotlin"]
     },
     "ios": {
         "minimumVersion": "15.0",
         "sourceDirs": ["ios/Sources"],
+        "infoPlist": "ios/Info.plist",
         "swiftPackages": [
             {
                 "url": "https://github.com/firebase/firebase-ios-sdk.git",
