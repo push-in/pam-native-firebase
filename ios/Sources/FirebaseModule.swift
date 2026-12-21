@@ -2,7 +2,6 @@ import FirebaseAnalytics
 import FirebaseCore
 import FirebaseCrashlytics
 import FirebaseInstallations
-import FirebaseMessaging
 import FirebaseRemoteConfig
 import Foundation
 import PamNative
@@ -141,17 +140,25 @@ public final class FirebaseModule: NativeModule, @unchecked Sendable {
     }
 
     private func messagingToken(completion: @escaping ModuleCompletion) {
-        Messaging.messaging().token { token, error in
+        guard let messaging = HostMessaging.shared() else {
+            failure(HostMessaging.missing, completion: completion)
+            return
+        }
+        HostMessaging.token(messaging) { token, error in
             if let error {
                 self.failure(error.localizedDescription, completion: completion)
             } else {
-                try? self.success(["token": .text(token ?? "")], completion: completion)
+                try? self.success(["token": .text((token as String?) ?? "")], completion: completion)
             }
         }
     }
 
     private func messagingDeleteToken(completion: @escaping ModuleCompletion) {
-        Messaging.messaging().deleteToken { error in
+        guard let messaging = HostMessaging.shared() else {
+            failure(HostMessaging.missing, completion: completion)
+            return
+        }
+        HostMessaging.deleteToken(messaging) { error in
             if let error {
                 self.failure(error.localizedDescription, completion: completion)
             } else {
@@ -204,6 +211,49 @@ public final class FirebaseModule: NativeModule, @unchecked Sendable {
 
     private func failure(_ message: String, completion: ModuleCompletion) {
         completion(.failure, Data(message.utf8))
+    }
+}
+
+/// Firebase Messaging comes from the host, not from this plugin: PAM Native links it for push
+/// (pushinbr/pam-native-notifications), and linking it here put Messaging into every app that only
+/// wanted Analytics or Remote Config. A plugin target cannot declare an optional Swift package
+/// product, so the two calls reach `FIRMessaging` through the Objective-C runtime, as the Android
+/// module does through reflection. The selectors are the Objective-C names of
+/// `Messaging.messaging()`, `token(completion:)` and `deleteToken(completion:)`.
+private enum HostMessaging {
+    static let missing = "Firebase Messaging is not in this app: install pushinbr/pam-native-notifications for push tokens"
+
+    private typealias TokenCall = @convention(c) (
+        NSObject, Selector, @escaping @convention(block) (NSString?, NSError?) -> Void
+    ) -> Void
+    private typealias DeleteCall = @convention(c) (
+        NSObject, Selector, @escaping @convention(block) (NSError?) -> Void
+    ) -> Void
+
+    private static let tokenSelector = NSSelectorFromString("tokenWithCompletion:")
+    private static let deleteSelector = NSSelectorFromString("deleteTokenWithCompletion:")
+
+    /// `[FIRMessaging messaging]`, or nil when the app does not link Firebase Messaging.
+    static func shared() -> NSObject? {
+        let selector = NSSelectorFromString("messaging")
+        guard let type = NSClassFromString("FIRMessaging") as? NSObject.Type,
+              type.responds(to: selector),
+              let messaging = type.perform(selector)?.takeUnretainedValue() as? NSObject,
+              messaging.responds(to: tokenSelector),
+              messaging.responds(to: deleteSelector) else {
+            return nil
+        }
+        return messaging
+    }
+
+    static func token(_ messaging: NSObject, completion: @escaping (NSString?, NSError?) -> Void) {
+        let call = unsafeBitCast(messaging.method(for: tokenSelector), to: TokenCall.self)
+        call(messaging, tokenSelector) { token, error in completion(token, error) }
+    }
+
+    static func deleteToken(_ messaging: NSObject, completion: @escaping (NSError?) -> Void) {
+        let call = unsafeBitCast(messaging.method(for: deleteSelector), to: DeleteCall.self)
+        call(messaging, deleteSelector) { error in completion(error) }
     }
 }
 

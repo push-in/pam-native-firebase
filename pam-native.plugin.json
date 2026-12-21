@@ -46,7 +46,6 @@
                     "FirebaseCore",
                     "FirebaseCrashlytics",
                     "FirebaseInstallations",
-                    "FirebaseMessaging",
                     "FirebaseRemoteConfig"
                 ]
             }
