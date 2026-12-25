@@ -14,7 +14,7 @@
 ### Upgrading
 
 - An app that uses `messagingToken()` on iOS installs `pushinbr/pam-native-notifications`
-  (0.4.0 with PAM Native 1.59.2 or later). With an earlier PAM Native, Firebase Messaging is
+  (0.4.0 or later, with PAM Native 1.60.0 or later). With an earlier PAM Native, Firebase Messaging is
   linked whenever the app ships `GoogleService-Info.plist`, and nothing changes.
 
 ## 0.3.0 - 2026-12-15
