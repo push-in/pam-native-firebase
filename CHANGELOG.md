@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- iOS: the plugin no longer links the `FirebaseMessaging` Swift product (push-in/pam-team#739).
+  It put Firebase Messaging into every iOS app with this plugin, including apps that only used
+  Analytics, Remote Config or Crashlytics. `messagingToken()` and `deleteMessagingToken()` now
+  reach the Firebase Messaging that PAM Native links for push through the Objective-C runtime, as
+  Android does since 0.3.0. Without it, they fail with the same message as on Android, which
+  names `pushinbr/pam-native-notifications`.
+
+### Upgrading
+
+- An app that uses `messagingToken()` on iOS installs `pushinbr/pam-native-notifications`
+  (0.4.0 or later, with PAM Native 1.60.0 or later). With an earlier PAM Native, Firebase Messaging is
+  linked whenever the app ships `GoogleService-Info.plist`, and nothing changes.
+
 ## 0.3.0 - 2026-12-15
 
 ### Changed

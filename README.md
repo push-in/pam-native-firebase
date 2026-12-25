@@ -60,7 +60,7 @@ Official Firebase integration for PAM Native: multi-app configuration, Analytics
 | Platform | Support | Notes |
 | --- | --- | --- |
 | Android | API 26+ | Pinned main Firebase modules (Analytics 23.2.0, Config 23.1.0, Crashlytics 20.1.0), not the discontinued KTX artifacts; Messaging comes from the host (see [Messaging](#messaging)) |
-| iOS | 15.0+ | firebase-ios-sdk 12.17.0 Swift Package: FirebaseAnalyticsCore, Core, Crashlytics, Installations, Messaging, RemoteConfig |
+| iOS | 15.0+ | firebase-ios-sdk 12.17.0 Swift Package: FirebaseAnalyticsCore, Core, Crashlytics, Installations, RemoteConfig; Messaging comes from the host (see [Messaging](#messaging)) |
 | PAM Native | 0.8.0 to < 2.0.0 | From `pam-native.plugin.json`; PHP 8.5+ |
 
 <a id="requirements"></a>
@@ -90,7 +90,9 @@ On iOS the plugin links the `FirebaseAnalyticsCore` Swift product (`GoogleAppMea
 <a id="messaging"></a>
 ### Messaging
 
-`messagingToken()` and `deleteMessagingToken()` use the Firebase Messaging SDK that PAM Native links for push (with `pushinbr/pam-native-notifications`). On Android the plugin no longer depends on it, because Firebase Messaging merges `POST_NOTIFICATIONS`, the C2DM receiver and the FCM service into every app that installs it. In an app without Firebase Messaging, both calls fail with a message that names the notifications plugin.
+`messagingToken()` and `deleteMessagingToken()` use the Firebase Messaging SDK that PAM Native links for push (with `pushinbr/pam-native-notifications`). The plugin does not link it on either platform: on Android, Firebase Messaging merges `POST_NOTIFICATIONS`, the C2DM receiver and the FCM service into every app that installs it; on iOS, it puts Messaging and its APNs code into apps that never asked for push. The plugin reaches it by name (reflection on Android, the Objective-C runtime on iOS). In an app without Firebase Messaging, both calls fail with a message that names the notifications plugin.
+
+On iOS, PAM Native 1.59.2 and later link Firebase Messaging when a plugin asks for it (`pushinbr/pam-native-notifications` 0.4.0) and the app ships `GoogleService-Info.plist`; earlier releases link it whenever the plist is there.
 
 <a id="what-you-can-build"></a>
 ## <picture><img src=".github/assets/icons/sparkle.svg" width="22" height="22" alt=""></picture> What you can build

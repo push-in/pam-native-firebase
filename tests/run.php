@@ -105,6 +105,26 @@ $test('links the analytics core without IDFA support on iOS', static function ()
     $expect(!in_array('FirebaseAnalyticsIdentitySupport', $products, true));
 });
 
+// push-in/pam-team#739: the FirebaseMessaging product put Messaging into every iOS app with this
+// plugin; PAM Native links it for push, so the module looks it up in the Objective-C runtime.
+$test('leaves Firebase Messaging to the host on iOS', static function () use ($expect): void {
+    $root = dirname(__DIR__);
+    $plugin = json_decode((string) file_get_contents($root.'/pam-native.plugin.json'), true, flags: JSON_THROW_ON_ERROR);
+    foreach ($plugin['ios']['swiftPackages'] as $package) {
+        $expect(!in_array('FirebaseMessaging', $package['products'], true), 'the plugin does not link FirebaseMessaging');
+    }
+    $swift = (string) file_get_contents($root.'/ios/Sources/FirebaseModule.swift');
+    $expect(preg_match('/^\s*import\s+FirebaseMessaging\b/m', $swift) === 0, 'the module does not compile against Firebase Messaging');
+    $code = (string) preg_replace('#^\s*//.*$#m', '', $swift);
+    $expect(preg_match('/\bMessaging\.messaging\(\)/', $code) === 0, 'the module does not call the Messaging Swift API');
+    foreach (['NSClassFromString("FIRMessaging")', 'NSSelectorFromString("messaging")', 'NSSelectorFromString("tokenWithCompletion:")', 'NSSelectorFromString("deleteTokenWithCompletion:")'] as $lookup) {
+        $expect(str_contains($swift, $lookup), "the module looks up {$lookup}");
+    }
+    $expect(str_contains($swift, 'static let missing = "Firebase Messaging is not in this app: install pushinbr/pam-native-notifications for push tokens"'), 'iOS names the notifications plugin, as Android does');
+    $kotlin = (string) file_get_contents($root.'/android/src/main/kotlin/dev/pam/firebase/FirebaseModule.kt');
+    $expect(str_contains($kotlin, '"Firebase Messaging is not in this app: install pushinbr/pam-native-notifications for push tokens"'), 'both platforms fail with the same message');
+});
+
 $test('turns Analytics collection on and off from PHP', static function () use ($expect): void {
     foreach ([true, false] as $enabled) {
         $fake = NativeTestHarness::install();
