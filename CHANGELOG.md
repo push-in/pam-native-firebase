@@ -17,6 +17,14 @@
   (0.4.0 or later, with PAM Native 1.60.0 or later). With an earlier PAM Native, Firebase Messaging is
   linked whenever the app ships `GoogleService-Info.plist`, and nothing changes.
 
+### Fixed
+
+- The plugin declares PAM Native 1.0.0 as its minimum (`pushinbr/pam-native` `^1.0`, manifest
+  `pamNative.minimum` `1.0.0`). The manifest requires the `runtime.modules.v1` and
+  `wire.binary.v1` capabilities, and the `capabilities` field only exists in the plugin schema
+  from PAM Native 1.0.0: with a 0.x core, Composer installed the plugin and the manifest was then
+  rejected as invalid.
+
 ## 0.3.0 - 2026-12-15
 
 ### Changed

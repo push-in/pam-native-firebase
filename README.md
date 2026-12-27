@@ -61,7 +61,7 @@ Official Firebase integration for PAM Native: multi-app configuration, Analytics
 | --- | --- | --- |
 | Android | API 26+ | Pinned main Firebase modules (Analytics 23.2.0, Config 23.1.0, Crashlytics 20.1.0), not the discontinued KTX artifacts; Messaging comes from the host (see [Messaging](#messaging)) |
 | iOS | 15.0+ | firebase-ios-sdk 12.17.0 Swift Package: FirebaseAnalyticsCore, Core, Crashlytics, Installations, RemoteConfig; Messaging comes from the host (see [Messaging](#messaging)) |
-| PAM Native | 0.8.0 to < 2.0.0 | From `pam-native.plugin.json`; PHP 8.5+ |
+| PAM Native | 1.0.0 to < 2.0.0 | From `pam-native.plugin.json`; PHP 8.5+ |
 
 <a id="requirements"></a>
 ## <picture><img src=".github/assets/icons/shield.svg" width="22" height="22" alt=""></picture> Permissions and requirements
