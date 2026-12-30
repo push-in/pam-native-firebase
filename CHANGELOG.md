@@ -1,10 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.3.1 - 2026-12-30
 
 ### Changed
 
-- iOS: the plugin no longer links the `FirebaseMessaging` Swift product (push-in/pam-team#739).
+- iOS: the plugin no longer links the `FirebaseMessaging` Swift product.
   It put Firebase Messaging into every iOS app with this plugin, including apps that only used
   Analytics, Remote Config or Crashlytics. `messagingToken()` and `deleteMessagingToken()` now
   reach the Firebase Messaging that PAM Native links for push through the Objective-C runtime, as
@@ -38,7 +38,7 @@
 
 ### Changed
 
-- Analytics collection starts off (push-in/pam-team#739). The plugin's Android manifest and iOS
+- Analytics collection starts off. The plugin's Android manifest and iOS
   Info.plist turn off collection, automatic screen reporting, SSAID/IDFV collection and the ad
   storage, ad user data and ad personalization defaults, as `pam-native-analytics` does.
 - Android: the plugin removes `com.google.android.gms.permission.AD_ID`,

@@ -105,7 +105,7 @@ $test('links the analytics core without IDFA support on iOS', static function ()
     $expect(!in_array('FirebaseAnalyticsIdentitySupport', $products, true));
 });
 
-// push-in/pam-team#739: the FirebaseMessaging product put Messaging into every iOS app with this
+// The FirebaseMessaging product put Messaging into every iOS app with this
 // plugin; PAM Native links it for push, so the module looks it up in the Objective-C runtime.
 $test('leaves Firebase Messaging to the host on iOS', static function () use ($expect): void {
     $root = dirname(__DIR__);
@@ -138,7 +138,7 @@ $test('turns Analytics collection on and off from PHP', static function () use (
     }
 });
 
-// push-in/pam-team#739: firebase-analytics brings play-services-measurement-api, whose manifest
+// firebase-analytics brings play-services-measurement-api, whose manifest
 // declares the advertising ID and AdServices permissions, and Analytics collects from the first launch.
 $test('ships no advertising ID permission and starts with Analytics collection off', static function () use ($expect): void {
     $root = dirname(__DIR__);
@@ -173,7 +173,7 @@ $test('ships no advertising ID permission and starts with Analytics collection o
     }
 });
 
-// push-in/pam-team#739: firebase-messaging merges POST_NOTIFICATIONS, the C2DM receiver and the FCM
+// firebase-messaging merges POST_NOTIFICATIONS, the C2DM receiver and the FCM
 // service; the host links it for push, so the plugin only reaches it when it is there.
 $test('leaves Firebase Messaging to the host on Android', static function () use ($expect): void {
     $root = dirname(__DIR__);
