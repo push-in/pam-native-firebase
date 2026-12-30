@@ -189,6 +189,103 @@ $test('leaves Firebase Messaging to the host on Android', static function () use
     }
 });
 
+// FirebaseCore on iOS names the default app "__FIRAPP_DEFAULT" and raises
+// an Objective-C exception, which closes the app, for "[DEFAULT]" or any name with characters
+// other than letters, digits, - and _.
+$test('rejects Firebase app names that iOS cannot configure', static function () use ($expect): void {
+    $fake = NativeTestHarness::install();
+    $firebase = new Firebase();
+    $options = new FirebaseAppOptions('1:123:ios:abc', 'api-key');
+    $calls = [
+        'configure' => static fn (string $name): int => $firebase->configure($options, static fn () => null, $name),
+        'fetchRemoteConfig' => static fn (string $name): int => $firebase->fetchRemoteConfig(static fn () => null, 60, $name),
+        'remoteValues' => static fn (string $name): int => $firebase->remoteValues(static fn () => null, $name),
+        'remoteValue' => static fn (string $name): int => $firebase->remoteValue('welcome', static fn () => null, $name),
+        'setRemoteDefaults' => static fn (string $name): int => $firebase->setRemoteDefaults(['a' => 'b'], static fn () => null, $name),
+        'installationId' => static fn (string $name): int => $firebase->installationId(static fn () => null, $name),
+    ];
+    foreach ($calls as $method => $call) {
+        foreach (['', 'secondary app', 'my.app', 'café', 'DEFAULT]', "a\n", '[default]'] as $name) {
+            try {
+                $call($name);
+                throw new RuntimeException("{$method} accepted the app name ".json_encode($name));
+            } catch (InvalidArgumentException) {
+            }
+        }
+    }
+    $expect($fake->calls() === [], 'no invalid name reaches the native module');
+    NativeTestHarness::uninstall();
+});
+
+$test('sends the default and valid named apps to the native module', static function () use ($expect): void {
+    $fake = NativeTestHarness::install();
+    $firebase = new Firebase();
+    $fake->succeed('firebase', 'configure', ['name' => Firebase::DEFAULT_APP]);
+    $firebase->configure(new FirebaseAppOptions('1:123:ios:abc', 'api-key'), static fn () => null);
+    $expect(Wire::decodeMap($fake->lastCall()?->payload ?? '')['name'] === '[DEFAULT]', 'configure() names the default app [DEFAULT]');
+    $fake->succeed('firebase', 'configure', ['name' => 'Staging_2-eu']);
+    $firebase->configure(new FirebaseAppOptions('1:123:ios:abc', 'api-key'), static fn () => null, 'Staging_2-eu');
+    $expect(Wire::decodeMap($fake->lastCall()?->payload ?? '')['name'] === 'Staging_2-eu');
+    $fake->succeed('firebase', 'installationId', ['identifier' => 'fid']);
+    $firebase->installationId(static fn () => null);
+    $expect(Wire::decodeMap($fake->lastCall()?->payload ?? '')['app'] === '[DEFAULT]', 'lookups default to [DEFAULT]');
+    $fake->assertSatisfied();
+    NativeTestHarness::uninstall();
+});
+
+// The Swift side of the app names, run where a Swift toolchain is installed (the CI's Ubuntu image ships one).
+$test('resolves app names in Swift before FirebaseCore sees them', static function () use ($expect): void {
+    $swiftc = trim((string) shell_exec('command -v swiftc 2>/dev/null'));
+    if ($swiftc === '') {
+        fwrite(STDOUT, "SKIP Swift app name cases: no swiftc on PATH\n");
+        return;
+    }
+    $root = dirname(__DIR__);
+    $module = (string) file_get_contents($root.'/ios/Sources/FirebaseModule.swift');
+    $expect(substr_count($module, 'try FirebaseAppName(') === 2, 'configure and every lookup resolve the name first');
+    $expect(preg_match('/FirebaseApp\.(app|configure)\(name: (?!name[,)])/', $module) !== 1, 'FirebaseCore only gets a resolved name');
+    $work = sys_get_temp_dir().'/pam-firebase-app-name-'.getmypid();
+    @mkdir($work, 0700, true);
+    file_put_contents($work.'/main.swift', <<<'SWIFT'
+        let cases: [(String, FirebaseAppName?)] = [
+            ("[DEFAULT]", .defaultApp),
+            ("secondary", .named("secondary")),
+            ("Staging_2-eu", .named("Staging_2-eu")),
+            ("__FIRAPP_DEFAULT", .named("__FIRAPP_DEFAULT")),
+            ("", nil),
+            ("[default]", nil),
+            ("my.app", nil),
+            ("secondary app", nil),
+            ("café", nil),
+            ("a\u{0}b", nil),
+        ]
+        for (input, expected) in cases {
+            let resolved = try? FirebaseAppName(input)
+            let wire = resolved?.wireName ?? "error"
+            let ok = resolved == expected && (resolved == nil || wire == (input == "[DEFAULT]" ? "[DEFAULT]" : input))
+            print("\(input.debugDescription) -> \(resolved.map { "\($0)" } ?? "error") \(ok ? "ok" : "WRONG")")
+        }
+        do {
+            _ = try FirebaseAppName("my.app")
+        } catch {
+            print("\(error) \("\(error)".contains("\"my.app\"") ? "ok" : "WRONG")")
+        }
+        SWIFT);
+    $output = [];
+    exec(escapeshellarg($swiftc).' -module-name PamFirebaseAppNameTest -o '.escapeshellarg($work.'/check').' '
+        .escapeshellarg($root.'/ios/Sources/FirebaseAppName.swift').' '.escapeshellarg($work.'/main.swift').' 2>&1', $output, $status);
+    $expect($status === 0, 'FirebaseAppName.swift compiles: '.implode(' ', $output));
+    $lines = [];
+    exec(escapeshellarg($work.'/check').' 2>&1', $lines, $status);
+    array_map('unlink', glob($work.'/*') ?: []);
+    @rmdir($work);
+    $expect($status === 0 && count($lines) === 11, 'the Swift cases run: '.implode(' | ', $lines));
+    foreach ($lines as $line) {
+        $expect(str_ends_with($line, ' ok'), 'Swift: '.$line);
+    }
+    fwrite(STDOUT, implode("\n", array_map(static fn (string $line): string => '  '.$line, $lines))."\n");
+});
+
 $failures = 0;
 foreach ($tests as $name => $callback) {
     try {

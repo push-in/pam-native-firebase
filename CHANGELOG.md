@@ -13,12 +13,21 @@
 
 ### Upgrading
 
+- Firebase app names other than `[DEFAULT]` must use ASCII letters, digits, `-` and `_`. Any other
+  name now throws `InvalidArgumentException` in PHP instead of closing the iOS app. On Android such
+  a name worked, so an app that used one renames it.
 - An app that uses `messagingToken()` on iOS installs `pushinbr/pam-native-notifications`
   (0.4.0 or later, with PAM Native 1.60.0 or later). With an earlier PAM Native, Firebase Messaging is
   linked whenever the app ships `GoogleService-Info.plist`, and nothing changes.
 
 ### Fixed
 
+- iOS: the default app is `[DEFAULT]` on iOS too. FirebaseCore on iOS names its default app
+  differently, so `fetchRemoteConfig()`, `remoteValues()`, `remoteValue()`,
+  `setRemoteDefaults()` and `installationId()` without an `$app` failed with `appNotConfigured`
+  even with `GoogleService-Info.plist` in the app, and `configure()` with the default name raised an
+  Objective-C exception that closed the app. They now use the default app, as on Android, and
+  `configure()` responds with the existing default app or configures it.
 - The plugin declares PAM Native 1.0.0 as its minimum (`pushinbr/pam-native` `^1.0`, manifest
   `pamNative.minimum` `1.0.0`). The manifest requires the `runtime.modules.v1` and
   `wire.binary.v1` capabilities, and the `capabilities` field only exists in the plugin schema

@@ -34,13 +34,9 @@ public final class FirebaseModule: NativeModule, @unchecked Sendable {
     }
 
     private func configure(_ values: [String: WireValue], completion: ModuleCompletion) throws {
-        let name = try values.text("name")
-        if let app = FirebaseApp.app(name: name) {
-            try success([
-                "name": .text(app.name),
-                "applicationId": .text(app.options.googleAppID),
-                "projectId": .text(app.options.projectID ?? ""),
-            ], completion: completion)
+        let name = try FirebaseAppName(try values.text("name"))
+        if let app = existingApp(name) {
+            try success(describe(app, name), completion: completion)
             return
         }
         let options = FirebaseOptions(
@@ -51,15 +47,22 @@ public final class FirebaseModule: NativeModule, @unchecked Sendable {
         options.projectID = values.optionalText("projectId")
         options.storageBucket = values.optionalText("storageBucket")
         options.databaseURL = values.optionalText("databaseUrl")
-        FirebaseApp.configure(name: name, options: options)
-        guard let app = FirebaseApp.app(name: name) else {
+        switch name {
+        case .defaultApp: FirebaseApp.configure(options: options)
+        case let .named(name): FirebaseApp.configure(name: name, options: options)
+        }
+        guard let app = existingApp(name) else {
             throw FirebaseBridgeError.configurationFailed
         }
-        try success([
-            "name": .text(app.name),
+        try success(describe(app, name), completion: completion)
+    }
+
+    private func describe(_ app: FirebaseApp, _ name: FirebaseAppName) -> [String: WireValue] {
+        [
+            "name": .text(name.wireName),
             "applicationId": .text(app.options.googleAppID),
             "projectId": .text(app.options.projectID ?? ""),
-        ], completion: completion)
+        ]
     }
 
     private func analyticsLog(_ values: [String: WireValue], completion: ModuleCompletion) throws {
@@ -193,9 +196,19 @@ public final class FirebaseModule: NativeModule, @unchecked Sendable {
     }
 
     private func app(_ values: [String: WireValue]) throws -> FirebaseApp {
-        let name = values.optionalText("app") ?? "[DEFAULT]"
-        guard let app = FirebaseApp.app(name: name) else { throw FirebaseBridgeError.appNotConfigured }
+        let name = try FirebaseAppName(values.optionalText("app") ?? FirebaseAppName.defaultName)
+        guard let app = existingApp(name) else { throw FirebaseBridgeError.appNotConfigured }
         return app
+    }
+
+    /// The configured app, without configuring one. PAM Native configures the default app from
+    /// the app's `GoogleService-Info.plist` before PHP starts; `configure` with `[DEFAULT]` does
+    /// it in an app without one.
+    private func existingApp(_ name: FirebaseAppName) -> FirebaseApp? {
+        switch name {
+        case .defaultApp: return FirebaseApp.app()
+        case let .named(name): return FirebaseApp.app(name: name)
+        }
     }
 
     private func remoteConfig(_ values: [String: WireValue]) throws -> RemoteConfig {
