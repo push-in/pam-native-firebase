@@ -14,13 +14,19 @@ final class Firebase
 {
     private const string MODULE = 'firebase';
 
+    /**
+     * The default app on both platforms. Other names use ASCII letters, digits, `-` and `_`:
+     * Firebase on iOS raises an exception, which closes the app, for any other character.
+     */
+    public const string DEFAULT_APP = '[DEFAULT]';
+
     /** @param Closure(FirebaseOperationState, ?string): void $complete */
     public function configure(
         FirebaseAppOptions $options,
         Closure $complete,
-        string $name = '[DEFAULT]',
+        string $name = self::DEFAULT_APP,
     ): int {
-        return $this->call('configure', $options->payload($name), $complete);
+        return $this->call('configure', $options->payload(self::appName($name)), $complete);
     }
 
     /** @param array<string, bool|int|float|string> $parameters @param Closure(FirebaseOperationState, ?string): void $complete */
@@ -67,13 +73,13 @@ final class Firebase
     }
 
     /** @param Closure(RemoteFetchResult): void $complete */
-    public function fetchRemoteConfig(Closure $complete, int $minimumIntervalSeconds = 3600, string $app = '[DEFAULT]'): int
+    public function fetchRemoteConfig(Closure $complete, int $minimumIntervalSeconds = 3600, string $app = self::DEFAULT_APP): int
     {
         if ($minimumIntervalSeconds < 0) {
             throw new InvalidArgumentException('Remote Config minimum interval cannot be negative.');
         }
         return NativeModules::call(self::MODULE, 'remoteFetch', [
-            'app' => $app,
+            'app' => self::appName($app),
             'minimumInterval' => $minimumIntervalSeconds,
         ], static function (NativeModuleResult $result) use ($complete): void {
             if (!$result->succeeded()) {
@@ -92,9 +98,9 @@ final class Firebase
     }
 
     /** @param Closure(array<string, string>): void $complete */
-    public function remoteValues(Closure $complete, string $app = '[DEFAULT]'): int
+    public function remoteValues(Closure $complete, string $app = self::DEFAULT_APP): int
     {
-        return NativeModules::call(self::MODULE, 'remoteValues', ['app' => $app], static function (NativeModuleResult $result) use ($complete): void {
+        return NativeModules::call(self::MODULE, 'remoteValues', ['app' => self::appName($app)], static function (NativeModuleResult $result) use ($complete): void {
             if (!$result->succeeded()) {
                 $complete([]);
                 return;
@@ -111,7 +117,7 @@ final class Firebase
     }
 
     /** @param Closure(?string): void $complete */
-    public function remoteValue(string $key, Closure $complete, string $app = '[DEFAULT]'): int
+    public function remoteValue(string $key, Closure $complete, string $app = self::DEFAULT_APP): int
     {
         if (preg_match('/^[A-Za-z][A-Za-z0-9_.-]{0,255}$/D', $key) !== 1) {
             throw new InvalidArgumentException('Remote Config key is invalid.');
@@ -124,14 +130,14 @@ final class Firebase
     }
 
     /** @param array<string, bool|int|float|string> $defaults @param Closure(FirebaseOperationState, ?string): void $complete */
-    public function setRemoteDefaults(array $defaults, Closure $complete, string $app = '[DEFAULT]'): int
+    public function setRemoteDefaults(array $defaults, Closure $complete, string $app = self::DEFAULT_APP): int
     {
         try {
             $json = json_encode($defaults, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
         } catch (JsonException $exception) {
             throw new InvalidArgumentException('Remote Config defaults cannot be encoded.', previous: $exception);
         }
-        return $this->call('remoteDefaults', ['app' => $app, 'json' => $json], $complete);
+        return $this->call('remoteDefaults', ['app' => self::appName($app), 'json' => $json], $complete);
     }
 
     /** @param Closure(?string): void $complete */
@@ -147,9 +153,9 @@ final class Firebase
     }
 
     /** @param Closure(?string): void $complete */
-    public function installationId(Closure $complete, string $app = '[DEFAULT]'): int
+    public function installationId(Closure $complete, string $app = self::DEFAULT_APP): int
     {
-        return $this->value('installationId', 'identifier', $complete, ['app' => $app]);
+        return $this->value('installationId', 'identifier', $complete, ['app' => self::appName($app)]);
     }
 
     /** @param Closure(FirebaseOperationState, ?string): void $complete */
@@ -165,6 +171,14 @@ final class Firebase
             'name' => substr($name, 0, 128),
             'message' => substr($message, 0, 4096),
         ], $complete);
+    }
+
+    private static function appName(string $name): string
+    {
+        if ($name !== self::DEFAULT_APP && preg_match('/^[A-Za-z0-9_-]+$/D', $name) !== 1) {
+            throw new InvalidArgumentException('Firebase app names are '.self::DEFAULT_APP.' or ASCII letters, digits, - and _.');
+        }
+        return $name;
     }
 
     /** @param array<string, string|int|float|bool> $payload @param Closure(FirebaseOperationState, ?string): void $complete */

@@ -117,6 +117,8 @@ On iOS, PAM Native 1.59.2 and later link Firebase Messaging when a plugin asks f
 | `RemoteFetchResult` | Typed Remote Config fetch/activation result. |
 | `Firebase::remoteValue()` | Read one provider-neutral Remote Config document. |
 
+App names: `Firebase::DEFAULT_APP` (`[DEFAULT]`, the default for every `$name` and `$app` argument) is the default app on both platforms, the one configured from the platform configuration files. Named apps use ASCII letters, digits, `-` and `_`; any other name throws `InvalidArgumentException` before the call reaches the device, because Firebase on iOS raises an exception that closes the app for it.
+
 Firebase deliberately does not depend on the feature-flags, sync, HTTP or any other PAM Native plugin. Compose capabilities in application code: pass the string returned by `remoteValue()` to whichever independent consumer you chose.
 
 All coded states, kinds and variants are sequential integer-backed enums. Use enum cases in application code; do not depend on raw wire numbers.
